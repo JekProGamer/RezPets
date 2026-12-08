@@ -204,12 +204,21 @@ public sealed class RezPetsPlugin : BasePlugin
 
     private static bool TryGetAlivePawn(CCSPlayerController player, out CCSPlayerPawn pawn)
     {
-        pawn = player.PlayerPawn.Value!;
-        return player.IsValid
-            && player.Connected == PlayerConnectedState.Connected
-            && pawn != null
-            && pawn.IsValid
-            && pawn.Health > 0;
+        pawn = null!;
+
+        if (!player.IsValid || player.Connected != PlayerConnectedState.Connected)
+        {
+            return false;
+        }
+
+        var currentPawn = player.PlayerPawn.Value;
+        if (currentPawn == null || !currentPawn.IsValid || currentPawn.Health <= 0)
+        {
+            return false;
+        }
+
+        pawn = currentPawn;
+        return true;
     }
 
     private void RemovePet(ulong steamId)
