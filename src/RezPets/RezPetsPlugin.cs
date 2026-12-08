@@ -34,7 +34,7 @@ public sealed class RezPetsPlugin : BasePlugin
         RegisterEventHandler<EventPlayerSpawn>(OnPlayerSpawn);
         RegisterEventHandler<EventPlayerDeath>(OnPlayerDeath);
         RegisterEventHandler<EventPlayerDisconnect>(OnPlayerDisconnect);
-        AddListener<Listeners.OnEntityTakeDamagePre>(OnEntityTakeDamagePre);
+        RegisterListener<Listeners.OnEntityTakeDamagePre>(OnEntityTakeDamagePre);
 
         RegisterListener<Listeners.OnMapEnd>(OnMapEnd);
         AddTimer(0.5f, MaintainPets, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
