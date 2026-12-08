@@ -12,6 +12,8 @@ CounterStrikeSharp plugin for the RezTop HvH Deathmatch server.
 - Uses `Microsoft.Extensions.Logging` for structured plugin logs.
 - Stores the enabled/disabled choice by SteamID in `enabled_players.json` beside the plugin.
 - Removes the chicken on player death or disconnect; recreates it after respawn.
+- Cancels incoming damage in `OnEntityTakeDamagePre`, making the companion immune to weapon, knife, and other entity damage.
+- If the tracked chicken entity disappears unexpectedly while its owner is alive and the pet is enabled, the watchdog attempts to respawn it.
 - Sets the chicken collision solid type to `SOLID_NONE` so it should not block players or shots.
 - Removes tracked chicken entities when the plugin unloads or the map ends.
 
