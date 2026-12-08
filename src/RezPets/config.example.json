@@ -1,8 +1,0 @@
-{
-  "CompanionEntity": "chicken",
-  "UseCustomAssets": false,
-  "FollowDistance": 80.0,
-  "StopDistance": 55.0,
-  "RespawnWithOwner": true,
-  "DisableCollision": true
-}
