@@ -1,32 +1,31 @@
 # RezPets — CS2 Chicken Companion
 
-A CounterStrikeSharp plugin project for the RezTop HvH Deathmatch server.
+CounterStrikeSharp plugin for the RezTop HvH Deathmatch server.
 
-## Agreed scope
+## Implemented in v0.2.0
 
-- Use the **built-in Counter-Strike 2 chicken entity** (classname: `chicken`).
-- Do not bundle custom models, textures, sounds, VPK files, or Workshop assets.
-- Each player can have their own chicken companion.
-- The chicken should follow its owner by moving naturally, not by visibly teleporting.
-- The chicken must not block players, shots, or normal Deathmatch movement.
-- Remove the chicken when its owner dies or disconnects; restore it after respawn if the player had it enabled.
-- Persist each player's enabled/disabled choice by SteamID.
-- Provide a player command/menu integration in a later implementation step.
+- `!pet` toggles the player's native CS2 chicken companion on and off.
+- Uses the built-in `chicken` entity / CounterStrikeSharp `CChicken` wrapper; no custom models, textures, sounds, VPK files, or Workshop assets.
+- Assigns the player's pawn as the chicken's native AI leader and the player controller as its owner.
+- Stores the enabled/disabled choice by SteamID in `enabled_players.json` beside the plugin.
+- Removes the chicken on player death or disconnect; recreates it after respawn.
+- Sets the chicken collision solid type to `SOLID_NONE` so it should not block players or shots.
+- Removes tracked chicken entities when the plugin unloads or the map ends.
 
-## Technical constraints
+## Important test notes
 
-- CounterStrikeSharp API 1.0.381
+This is the first implementation and still requires an in-server test on the target CS2 build. In particular, verify that the native chicken AI follows the assigned player pawn on the current server build and that `SOLID_NONE` gives the intended non-blocking behavior. If the engine does not follow the assigned leader automatically, movement behavior will need a separate implementation.
+
+## Technical requirements
+
 - .NET 10
+- CounterStrikeSharp API 1.0.381
 - Linux CS2 dedicated server
-- Keep the update loop lightweight; avoid one timer per player.
-- Validate entity creation, chicken movement, collision, and cleanup on a test server before enabling it on a live full server.
-
-## Important implementation note
-
-Creating a native chicken entity and making it follow a moving player are separate problems. The plugin must be tested against the actual CS2 server build to confirm the entity classname, movement/AI controls, collision behavior, and cleanup. Do not treat this repository's initial scaffold as a production-ready plugin until those tests and a Release build pass.
 
 ## Build
 
 ```bash
 dotnet build src/RezPets/RezPets.csproj -c Release
 ```
+
+The compiled plugin assembly is `RezPets.dll`.
