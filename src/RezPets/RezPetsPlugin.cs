@@ -3,6 +3,7 @@ using CounterStrikeSharp.API;
 using CounterStrikeSharp.API.Core;
 using CounterStrikeSharp.API.Modules.Commands;
 using CounterStrikeSharp.API.Modules.Utils;
+using Microsoft.Extensions.Logging;
 
 namespace RezPets;
 
@@ -14,6 +15,7 @@ public sealed class RezPetsPlugin : BasePlugin
 {
     private readonly HashSet<ulong> _enabledPlayers = [];
     private readonly Dictionary<ulong, CChicken> _pets = [];
+    private readonly Dictionary<ulong, CPointWorldText> _petLabels = [];
     private string _dataFile = string.Empty;
 
     public override string ModuleName => "RezPets";
@@ -33,6 +35,7 @@ public sealed class RezPetsPlugin : BasePlugin
         RegisterEventHandler<EventPlayerDisconnect>(OnPlayerDisconnect);
 
         RegisterListener<Listeners.OnMapEnd>(OnMapEnd);
+        AddTimer(0.5f, MaintainPets, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
 
         if (hotReload)
         {
@@ -50,6 +53,8 @@ public sealed class RezPetsPlugin : BasePlugin
         }
 
         _pets.Clear();
+        foreach (var label in _petLabels.Values.ToArray()) RemoveLabelEntity(label);
+        _petLabels.Clear();
         SavePlayerSettings();
     }
 
@@ -135,6 +140,8 @@ public sealed class RezPetsPlugin : BasePlugin
         }
 
         _pets.Clear();
+        foreach (var label in _petLabels.Values.ToArray()) RemoveLabelEntity(label);
+        _petLabels.Clear();
     }
 
     private void RestorePetsForConnectedPlayers()
@@ -185,11 +192,13 @@ public sealed class RezPetsPlugin : BasePlugin
             // CChicken exposes native AI handles for its player leader and owner.
             chicken.Leader.Raw = pawn.EntityHandle.Raw;
             chicken.Owner.Raw = player.EntityHandle.Raw;
+            chicken.TurnRate = 360.0f;
 
             // SOLID_NONE: the companion must not block players or shots.
             chicken.Collision.SolidType = (SolidType_t)0;
 
             _pets[steamId] = chicken;
+            SpawnPetLabel(player, chicken);
             Logger.LogInformation("Spawned native chicken for SteamID {SteamId}, entity {EntityIndex}",
                 steamId, chicken.Index);
             return true;
@@ -229,6 +238,92 @@ public sealed class RezPetsPlugin : BasePlugin
         }
 
         RemovePetEntity(pet);
+        if (_petLabels.Remove(steamId, out var label)) RemoveLabelEntity(label);
+    }
+
+    private void SpawnPetLabel(CCSPlayerController player, CChicken chicken)
+    {
+        if (_petLabels.Remove(player.SteamID, out var oldLabel)) RemoveLabelEntity(oldLabel);
+
+        try
+        {
+            var label = Utilities.CreateEntityByName<CPointWorldText>("point_worldtext");
+            if (label == null || !label.IsValid)
+            {
+                Logger.LogWarning("Could not create overhead label for pet owned by {SteamId}", player.SteamID);
+                return;
+            }
+
+            label.MessageText = $"Твоя ручная цыпа RezTop\\n{player.PlayerName}";
+            label.FontSize = 22.0f;
+            label.WorldUnitsPerPx = 0.05f;
+            label.Fullbright = true;
+            label.DrawBackground = false;
+            label.Enabled = true;
+            label.DispatchSpawn();
+
+            var origin = chicken.AbsOrigin;
+            if (origin != null)
+                label.Teleport(new Vector(origin.X, origin.Y, origin.Z + 30.0f));
+
+            _petLabels[player.SteamID] = label;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "Failed to create overhead label for pet owned by {SteamId}", player.SteamID);
+        }
+    }
+
+    private void MaintainPets()
+    {
+        foreach (var pair in _pets.ToArray())
+        {
+            var steamId = pair.Key;
+            var chicken = pair.Value;
+            var player = Utilities.GetPlayers().FirstOrDefault(p => p.IsValid && p.SteamID == steamId);
+
+            if (player == null || !TryGetAlivePawn(player, out var pawn) || !chicken.IsValid)
+            {
+                RemovePet(steamId);
+                continue;
+            }
+
+            var playerOrigin = pawn.AbsOrigin;
+            var chickenOrigin = chicken.AbsOrigin;
+            if (playerOrigin == null || chickenOrigin == null) continue;
+
+            var dx = playerOrigin.X - chickenOrigin.X;
+            var dy = playerOrigin.Y - chickenOrigin.Y;
+            var dz = playerOrigin.Z - chickenOrigin.Z;
+            var distanceSquared = dx * dx + dy * dy + dz * dz;
+
+            // Native chicken AI follows the Leader handle. This leash is a safety net
+            // for cases where navigation gets stuck or the chicken wanders too far away.
+            if (distanceSquared > 450.0f * 450.0f)
+            {
+                chicken.Teleport(new Vector(playerOrigin.X + 42.0f, playerOrigin.Y + 24.0f, playerOrigin.Z));
+                chicken.Leader.Raw = pawn.EntityHandle.Raw;
+                chicken.Owner.Raw = player.EntityHandle.Raw;
+            }
+
+            if (_petLabels.TryGetValue(steamId, out var label) && label.IsValid)
+            {
+                var currentOrigin = chicken.AbsOrigin;
+                if (currentOrigin != null)
+                    label.Teleport(new Vector(currentOrigin.X, currentOrigin.Y, currentOrigin.Z + 30.0f));
+                var expectedText = $"Твоя ручная цыпа RezTop\\n{player.PlayerName}";
+                if (label.MessageText != expectedText) label.MessageText = expectedText;
+            }
+            else
+            {
+                SpawnPetLabel(player, chicken);
+            }
+        }
+    }
+
+    private static void RemoveLabelEntity(CPointWorldText label)
+    {
+        if (label.IsValid) label.Remove();
     }
 
     private static void RemovePetEntity(CChicken pet)
