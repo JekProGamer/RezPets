@@ -255,7 +255,7 @@ public sealed class RezPetsPlugin : BasePlugin
                 return;
             }
 
-            label.MessageText = $"Твоя ручная цыпа RezTop\\n{player.PlayerName}";
+            label.MessageText = $"Твоя ручная цыпа RezTop\n{player.PlayerName}";
             label.FontSize = 22.0f;
             label.WorldUnitsPerPx = 0.05f;
             label.Fullbright = true;
@@ -312,7 +312,7 @@ public sealed class RezPetsPlugin : BasePlugin
                 var currentOrigin = chicken.AbsOrigin;
                 if (currentOrigin != null)
                     label.Teleport(new Vector(currentOrigin.X, currentOrigin.Y, currentOrigin.Z + 30.0f));
-                var expectedText = $"Твоя ручная цыпа RezTop\\n{player.PlayerName}";
+                var expectedText = $"Твоя ручная цыпа RezTop\n{player.PlayerName}";
                 if (label.MessageText != expectedText) label.MessageText = expectedText;
             }
             else
