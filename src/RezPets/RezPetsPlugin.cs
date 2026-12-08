@@ -20,7 +20,7 @@ public sealed class RezPetsPlugin : BasePlugin
     private string _dataFile = string.Empty;
 
     public override string ModuleName => "RezPets";
-    public override string ModuleVersion => "0.2.0";
+    public override string ModuleVersion => "0.3.0";
     public override string ModuleAuthor => "JekProGamer";
     public override string ModuleDescription => "Native CS2 chicken companion system";
 
@@ -34,6 +34,7 @@ public sealed class RezPetsPlugin : BasePlugin
         RegisterEventHandler<EventPlayerSpawn>(OnPlayerSpawn);
         RegisterEventHandler<EventPlayerDeath>(OnPlayerDeath);
         RegisterEventHandler<EventPlayerDisconnect>(OnPlayerDisconnect);
+        AddListener<Listeners.OnEntityTakeDamagePre>(OnEntityTakeDamagePre);
 
         RegisterListener<Listeners.OnMapEnd>(OnMapEnd);
         AddTimer(0.5f, MaintainPets, TimerFlags.REPEAT | TimerFlags.STOP_ON_MAPCHANGE);
@@ -89,6 +90,20 @@ public sealed class RezPetsPlugin : BasePlugin
         {
             player.PrintToChat("[RezPets] Твоя курица теперь с тобой! Повторно !pet — убрать питомца.");
         }
+    }
+
+    private HookResult OnEntityTakeDamagePre(CBaseEntity entity, CTakeDamageInfo info)
+    {
+        // Cancel every damage source targeting one of our companion chickens.
+        foreach (var pet in _pets.Values)
+        {
+            if (pet.IsValid && entity.Index == pet.Index)
+            {
+                return HookResult.Handled;
+            }
+        }
+
+        return HookResult.Continue;
     }
 
     private HookResult OnPlayerSpawn(EventPlayerSpawn gameEvent, GameEventInfo info)
@@ -283,9 +298,17 @@ public sealed class RezPetsPlugin : BasePlugin
             var chicken = pair.Value;
             var player = Utilities.GetPlayers().FirstOrDefault(p => p.IsValid && p.SteamID == steamId);
 
-            if (player == null || !TryGetAlivePawn(player, out var pawn) || !chicken.IsValid)
+            if (player == null || !TryGetAlivePawn(player, out var pawn))
             {
                 RemovePet(steamId);
+                continue;
+            }
+
+            if (!chicken.IsValid)
+            {
+                _pets.Remove(steamId);
+                if (_petLabels.Remove(steamId, out var missingLabel)) RemoveLabelEntity(missingLabel);
+                SpawnPet(player);
                 continue;
             }
 
